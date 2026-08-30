@@ -1,0 +1,35 @@
+// ProofLend — Zero-Knowledge Income Eligibility Contract
+// The user's income is NEVER revealed on-chain, in logs, or to the verifier.
+// Only a boolean result (eligible / not eligible) is disclosed.
+
+pragma language_version >= 0.16;
+
+include "std";
+
+// ---- Public state ----
+// We keep a running (public) count of how many eligibility checks have been
+// run, purely for demo/dashboard purposes. No private data lives here.
+export ledger totalChecks: Counter;
+
+// ---- Witness ----
+// This is implemented in TypeScript on the user's own device.
+// It reads the user's private income value from local state (e.g. a form
+// input held in memory) — it is NEVER sent to a server or written on-chain.
+witness userIncome(): Uint<64>;
+
+// ---- Circuit ----
+// Public input: the threshold required to qualify (e.g. a lender's minimum
+// income requirement — this is fine to be public).
+// Private input (via witness): the user's actual income.
+// Output: only a boolean. The income value itself is never disclosed.
+export circuit checkEligibility(threshold: Uint<64>): Boolean {
+    const income = userIncome();
+
+    // `income` is private-by-default here. We only ever disclose the
+    // *result* of the comparison, never the income value itself.
+    const isEligible = disclose(income >= threshold);
+
+    totalChecks.increment(1);
+
+    return isEligible;
+}
